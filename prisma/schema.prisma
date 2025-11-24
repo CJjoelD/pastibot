@@ -1,5 +1,3 @@
-
-
 generator client {
   provider = "prisma-client-js"
 }
@@ -9,30 +7,26 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-// Usuario de la app (puede ser cuidador o paciente)
-
 model User {
   id         Int        @id @default(autoincrement())
   name       String
   email      String     @unique
-  password   String?    // null cuando es login con Google, Facebook o X
-  provider   String     @default("email") // email | google | facebook | x
-  providerId String?    @unique // ID del proveedor (googleId, facebookId, xId)
+  password   String?
+  provider   String     @default("email")
+  providerId String?    @unique
   verified   Boolean    @default(false)
 
   role       Role
   gender     String?
   bio        String?    @default("")
   photoUrl   String?    @default("")
-  
-  // Relaciones
+
+  // Relaciones CORREGIDAS
   patients   Patient[]  @relation("CaregiverPatients")
+  medicines  Medicine[] @relation("CaregiverMedicines")  // <-- CORREGIDO
+
   createdAt  DateTime   @default(now())
-  Medicine   Medicine[]
 }
-
-
-// Paciente vinculado a un cuidador (User.role = CUIDADOR)
 
 model Patient {
   id          Int        @id @default(autoincrement())
@@ -40,44 +34,47 @@ model Patient {
   email       String     @unique
   gender      String?
   bio         String?    @default("")
+
   caregiver   User?      @relation("CaregiverPatients", fields: [caregiverId], references: [id])
   caregiverId Int?
+
   medicines   Medicine[]
 }
-
-// Medicamento asociado a un paciente
 
 model Medicine {
   id          Int        @id @default(autoincrement())
   name        String
   dosage      String
-  stock       Int? // cápsulas disponibles (opcional)
-  qrData      Json? // metadatos QR (opcional)
+  stock       Int?
+  qrData      Json?
+
   patient     Patient?   @relation(fields: [patientId], references: [id])
   patientId   Int?
-  caregiver   User?      @relation(fields: [caregiverId], references: [id])
+
+  caregiver   User?      @relation("CaregiverMedicines", fields: [caregiverId], references: [id]) // <-- CORREGIDO
   caregiverId Int?
+
   reminders   Reminder[]
   createdAt   DateTime   @default(now())
 }
 
 model Reminder {
   id         Int      @id @default(autoincrement())
-  time       String // "08:00 AM"
-  days       String // "Lu,Ma,Mi,Ju,Vi" o "" si es una sola vez
-  label      String? // "Después del almuerzo"
+  time       String
+  days       String
+  label      String?
   repeat     Boolean  @default(true)
   active     Boolean  @default(true)
+
   medicine   Medicine @relation(fields: [medicineId], references: [id])
   medicineId Int
+
   createdAt  DateTime @default(now())
 }
 
-// Estado del robot (batería, wifi, etc.)
-
 model RobotState {
   id         Int      @id @default(autoincrement())
-  status     String // "OK", "DISPENSANDO", "ERROR"
+  status     String
   wifi       Boolean  @default(false)
   batteryPct Int      @default(0)
   updatedAt  DateTime @default(now())

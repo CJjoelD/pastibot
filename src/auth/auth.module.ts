@@ -25,9 +25,6 @@ import { PrismaModule } from '../prisma/prisma.module';
     AuthService,
     JwtStrategy,
     JwtAuthGuard,
-    GoogleStrategy,
-    FacebookStrategy,
-    XStrategy,
   ],
   exports: [AuthService],
 })

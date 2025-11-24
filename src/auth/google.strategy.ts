@@ -6,11 +6,21 @@ import { PrismaService } from '../prisma/prisma.service';
 @Injectable()
 export class GoogleStrategy extends PassportStrategy(Strategy, 'google') {
   constructor(private prisma: PrismaService) {
+
+    if (
+      !process.env.GOOGLE_CLIENT_ID ||
+      !process.env.GOOGLE_CLIENT_SECRET ||
+      !process.env.GOOGLE_CALLBACK_URL
+    ) {
+      super(undefined as any); 
+      return;
+    }
+
     super({
-      clientID: process.env.GOOGLE_CLIENT_ID || '',
-      clientSecret: process.env.GOOGLE_CLIENT_SECRET || '',
-      callbackURL: process.env.GOOGLE_CALLBACK_URL || 'http://localhost:3000/auth/google/redirect',
-      scope: ['email', 'profile'],
+      clientID: process.env.GOOGLE_CLIENT_ID,
+      clientSecret: process.env.GOOGLE_CLIENT_SECRET,
+      callbackURL: process.env.GOOGLE_CALLBACK_URL,
+      scope: ['profile', 'email'],
     });
   }
 
@@ -20,6 +30,10 @@ export class GoogleStrategy extends PassportStrategy(Strategy, 'google') {
     profile: Profile,
     done: (error: any, user?: any) => void,
   ) {
+    if (!process.env.GOOGLE_CLIENT_ID) {
+      return done(new Error('Google login desactivado'), null);
+    }
+
     const googleId = profile.id;
     const email = profile.emails?.[0]?.value;
     const name = profile.displayName;
@@ -29,7 +43,6 @@ export class GoogleStrategy extends PassportStrategy(Strategy, 'google') {
       return done(new Error('Google no devolvió email'), null);
     }
 
-    // Busca por providerId o por email (para no duplicar usuarios)
     let user = await this.prisma.user.findFirst({
       where: {
         OR: [
@@ -48,22 +61,9 @@ export class GoogleStrategy extends PassportStrategy(Strategy, 'google') {
           providerId: googleId,
           verified: true,
           photoUrl: photo || '',
-          role: 'PACIENTE', // valor por defecto; luego podrás cambiarlo en el perfil
+          role: 'PACIENTE',
         },
       });
-    } else {
-      // Actualizar provider si el usuario se registró antes por email
-      if (user.provider !== 'google' || user.providerId !== googleId) {
-        user = await this.prisma.user.update({
-          where: { id: user.id },
-          data: {
-            provider: 'google',
-            providerId: googleId,
-            verified: true,
-            photoUrl: photo || user.photoUrl,
-          },
-        });
-      }
     }
 
     done(null, user);

@@ -6,10 +6,21 @@ import { PrismaService } from '../prisma/prisma.service';
 @Injectable()
 export class FacebookStrategy extends PassportStrategy(Strategy, 'facebook') {
   constructor(private prisma: PrismaService) {
+
+    // Si faltan variables, desactivar la estrategia sin crash
+    if (
+      !process.env.FACEBOOK_APP_ID ||
+      !process.env.FACEBOOK_APP_SECRET ||
+      !process.env.FACEBOOK_CALLBACK_URL
+    ) {
+      super(undefined as any);
+      return;
+    }
+
     super({
-      clientID: process.env.FACEBOOK_APP_ID || '',
-      clientSecret: process.env.FACEBOOK_APP_SECRET || '',
-      callbackURL: process.env.FACEBOOK_CALLBACK_URL || 'http://localhost:3000/auth/facebook/redirect',
+      clientID: process.env.FACEBOOK_APP_ID,
+      clientSecret: process.env.FACEBOOK_APP_SECRET,
+      callbackURL: process.env.FACEBOOK_CALLBACK_URL,
       profileFields: ['id', 'emails', 'name', 'displayName', 'photos'],
     });
   }
@@ -20,12 +31,16 @@ export class FacebookStrategy extends PassportStrategy(Strategy, 'facebook') {
     profile: Profile,
     done: (error: any, user?: any) => void,
   ) {
+    // Desactivado → evitar ejecución
+    if (!process.env.FACEBOOK_APP_ID) {
+      return done(new Error('Facebook login disabled'), null);
+    }
+
     const fbId = profile.id;
     const email = profile.emails?.[0]?.value;
     const name = profile.displayName;
     const photo = profile.photos?.[0]?.value;
 
-    // Facebook a veces no devuelve email, pero vamos a exigirlo
     if (!email) {
       return done(new Error('Facebook no devolvió email'), null);
     }
@@ -51,18 +66,6 @@ export class FacebookStrategy extends PassportStrategy(Strategy, 'facebook') {
           role: 'PACIENTE',
         },
       });
-    } else {
-      if (user.provider !== 'facebook' || user.providerId !== fbId) {
-        user = await this.prisma.user.update({
-          where: { id: user.id },
-          data: {
-            provider: 'facebook',
-            providerId: fbId,
-            verified: true,
-            photoUrl: photo || user.photoUrl,
-          },
-        });
-      }
     }
 
     done(null, user);
